@@ -10,6 +10,16 @@ version in `package.json`: the release refuses a version with no section.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
+### Changed
+
+- **Public on npm, under the Apache License 2.0** (`LICENSE`, with its `NOTICE` shipped in the
+  package). `@orbinum/arch` installs without a token for the `@orbinum` organisation, and each
+  release is published with provenance. The package names its repository (`orbinum/ts-arch`), and
+  the release refuses a manifest that is not public, or not Apache-2.0 with its `LICENSE` and
+  `NOTICE`.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added

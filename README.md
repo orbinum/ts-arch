@@ -68,9 +68,7 @@ A config that is not this shape is refused, naming the field
 
 ## Use
 
-The package is restricted to the `@orbinum` npm organisation: installing it
-needs a token with read access (`//registry.npmjs.org/:_authToken=${NPM_TOKEN}`
-in `.npmrc`). Node 22 or later.
+Node 22 or later.
 
 ```sh
 pnpm add -D --save-exact @orbinum/arch
@@ -120,7 +118,7 @@ A release is a version bump merged to `main`:
    `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` in the same commit.
 2. Merge to `main`. When CI passes there, `release.yml` checks that the version
    is not on npm yet and has its CHANGELOG section, tags `vX.Y.Z`, creates the
-   GitHub release from that section, and publishes with `--access restricted`.
+   GitHub release from that section, and publishes to npm with provenance.
 
 Publishing needs the `NPM_TOKEN` secret in this repository, with publish rights
 on `@orbinum`. A version already on npm releases nothing, so a merge without a
@@ -141,4 +139,4 @@ tests/      mirrors src/, plus support/
 `arch.config.json` here ranks those layers, `config` lowest, and the rules run
 over this repository in `pnpm check`.
 
-License: UNLICENSED.
+Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE).

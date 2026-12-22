@@ -1,14 +1,31 @@
 {
   "name": "@orbinum/arch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Orbinum's architecture rules, checked over a repository's TypeScript sources.",
-  "license": "UNLICENSED",
+  "keywords": [
+    "architecture",
+    "lint",
+    "orbinum",
+    "oxc",
+    "typescript"
+  ],
+  "homepage": "https://github.com/orbinum/ts-arch#readme",
+  "bugs": {
+    "url": "https://github.com/orbinum/ts-arch/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "Orbinum Technologies",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/orbinum/ts-arch.git"
+  },
   "bin": {
     "orbinum-arch": "./dist/cli.js"
   },
   "files": [
     "dist",
-    "!dist/**/*.map"
+    "!dist/**/*.map",
+    "NOTICE"
   ],
   "type": "module",
   "sideEffects": false,
@@ -19,7 +36,7 @@
     }
   },
   "publishConfig": {
-    "access": "restricted"
+    "access": "public"
   },
   "scripts": {
     "build": "rm -rf dist && tsc --project tsconfig.build.json",

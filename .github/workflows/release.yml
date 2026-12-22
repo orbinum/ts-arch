@@ -49,15 +49,20 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      # Orbinum's packages stay off npm's public index.
-      - name: Refuse a public publish
+      # Public on npm, under the license the repository carries.
+      - name: Require a public package with its license
         run: |
           ACCESS=$(node -p "require('./package.json').publishConfig?.access ?? 'MISSING'")
-          if [ "$ACCESS" != "restricted" ]; then
-            echo "::error::publishConfig.access is '$ACCESS', expected 'restricted'."
+          if [ "$ACCESS" != "public" ]; then
+            echo "::error::publishConfig.access is '$ACCESS', expected 'public'."
             exit 1
           fi
-          echo "✅ access=restricted"
+          LICENSE=$(node -p "require('./package.json').license")
+          if [ "$LICENSE" != "Apache-2.0" ] || [ ! -f LICENSE ] || [ ! -f NOTICE ]; then
+            echo "::error::license is '$LICENSE', expected 'Apache-2.0' with its LICENSE and NOTICE files."
+            exit 1
+          fi
+          echo "✅ access=public, license=Apache-2.0"
 
       - name: Extract version from package.json
         id: version
@@ -69,6 +74,7 @@ jobs:
 
       # npm decides whether to release (it is the record of what shipped); the tag
       # only decides whether tagging runs, so a retry gets past what succeeded.
+      # The token lets `npm view` see a version published before the package was public.
       - name: Check release state
         id: check
         run: |
@@ -115,6 +121,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Provenance: npm links the published version to this workflow run.
+      id-token: write
 
     steps:
       - name: Checkout code
@@ -151,8 +159,6 @@ jobs:
             echo ""
             echo "## Install"
             echo ""
-            echo "Private package — requires access to the \`@orbinum\` npm organisation."
-            echo ""
             echo '```sh'
             echo "pnpm add -D --save-exact @orbinum/arch@${{ needs.verify.outputs.version }}"
             echo '```'
@@ -183,10 +189,9 @@ jobs:
 
       # Last: a failed publish leaves a tag and a release that can be retried; a
       # published version can never be replaced. `prepublishOnly` runs `pnpm check`
-      # (and the build) first. `--access restricted` is explicit so a manifest edit
-      # alone cannot make it public. ENEEDAUTH: the NPM_TOKEN secret is missing in
-      # this repository.
-      - name: Publish to npm (restricted)
-        run: pnpm publish --no-git-checks --access restricted
+      # (and the build) first. ENEEDAUTH: the NPM_TOKEN secret is missing in this
+      # repository.
+      - name: Publish to npm
+        run: pnpm publish --no-git-checks --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
