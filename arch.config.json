@@ -1,0 +1,6 @@
+{
+  "packages": ["."],
+  "layers": {
+    ".": { "config": 1, "source": 2, "rules": 3, "check": 4 }
+  }
+}
