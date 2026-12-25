@@ -12,6 +12,11 @@ import { tempTree } from '../support/temp-tree.js';
 
 /** Reading the workspace: its packages, their files, each parsed with its comments. */
 describe('source', () => {
+  it('counts each JavaScript line terminator once, including CRLF pairs', () => {
+    const text = 'a\rb\r\nc\nd\u2028e\u2029f';
+    expect([...'abcdef'].map((c) => lineOf(text, text.indexOf(c)))).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
   it('finds the packages its patterns name that have a src, once each and in order', () => {
     const root = tempTree({
       'src/index.ts': '',
