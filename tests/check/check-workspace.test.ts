@@ -8,6 +8,19 @@ import { tempTree } from '../support/temp-tree.js';
  * names the rule, the file and line, and what to do.
  */
 describe('checkWorkspace', () => {
+  it('requires a module file rather than just a directory for a mock', () => {
+    const tree = tempTree({
+      'src/a/one.ts': '/** h */',
+      'src/b/index.ts': '/** h */',
+      'src/c/index.js': '',
+      'tests/demo.test.ts':
+        "/** h */\nvi.mock('../src/a');\nvi.mock('../src/b');\nvi.mock('../src/c');",
+    });
+    expect(checkWorkspace(tree, loadConfig(tree))).toEqual([
+      expect.objectContaining({ rule: 'mock-paths', line: 2 }),
+    ]);
+  });
+
   it('runs every rule: src against all, tests against header, comments, mocks and, where named, layout', () => {
     const tree = tempTree({
       'arch.config.json': JSON.stringify({

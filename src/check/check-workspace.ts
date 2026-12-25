@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import type { ArchConfig } from '../config/index.js';
 import {
@@ -51,7 +51,10 @@ export function checkWorkspace(root: string, config: ArchConfig): Violation[] {
       out.push(
         ...header(file),
         ...comments(file),
-        ...mockPaths(file, (rel) => existsSync(join(root, rel))),
+        ...mockPaths(
+          file,
+          (rel) => statSync(join(root, rel), { throwIfNoEntry: false })?.isFile() === true,
+        ),
       );
       if (mirrored.has(pkg)) out.push(...testLayout(file, folders, config.testFolders));
     }

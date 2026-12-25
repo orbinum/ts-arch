@@ -15,7 +15,17 @@ import type { Violation } from './violation.js';
  * stand for its `.ts` source too.
  */
 const MOCKERS: readonly string[] = ['mock', 'doMock', 'unmock', 'importActual', 'importMock'];
-const RESOLVED: readonly string[] = ['', '.ts', '.tsx', '.js', '.mjs', '/index.ts', '/index.tsx'];
+const RESOLVED: readonly string[] = [
+  '',
+  '.ts',
+  '.tsx',
+  '.js',
+  '.mjs',
+  '/index.ts',
+  '/index.tsx',
+  '/index.js',
+  '/index.mjs',
+];
 
 export function mockPaths(file: SourceFile, exists: (rel: string) => boolean): Violation[] {
   const out: Violation[] = [];
