@@ -18,7 +18,9 @@ export function layers(
   const from = layerOf(file.path);
   if (from === null) return [];
   const out: Violation[] = [];
-  if (ranks[from] === undefined)
+  const rank = (name: string) => (Object.hasOwn(ranks, name) ? ranks[name] : undefined);
+  const a = rank(from);
+  if (a === undefined)
     out.push({
       rule: 'layers',
       file: file.rel,
@@ -38,8 +40,7 @@ export function layers(
       });
       continue;
     }
-    const a = ranks[from];
-    const b = ranks[to];
+    const b = rank(to);
     if (a !== undefined && b !== undefined && b >= a)
       out.push({
         rule: 'layers',

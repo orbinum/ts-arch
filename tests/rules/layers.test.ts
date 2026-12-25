@@ -16,6 +16,13 @@ describe('layers', () => {
   const found = (path: string, text: string, r: Record<string, number> = ranks) =>
     layers(sourceOf(path, text), paths, r).map((v) => v.message);
 
+  it('requires a rank even when the folder name is inherited from Object', () => {
+    expect(found('src/constructor/main.ts', '')).toEqual([
+      'layer constructor has no rank in arch.config.json: rank it',
+    ]);
+    expect(found('src/constructor/main.ts', '', { constructor: 0 })).toEqual([]);
+  });
+
   it('passes imports downward, within a layer, and from the top of src', () => {
     expect(
       found('src/mid/m.ts', "import { a } from '../low';\nimport { b } from './index';"),
