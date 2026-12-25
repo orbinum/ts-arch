@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import type { ArchConfig } from './arch-config.js';
 
 /**
@@ -32,7 +32,7 @@ export function loadConfig(root: string): ArchConfig {
         throw new Error(`arch.config.json: layers.${pkg}.${layer} is not a whole number`);
       own[layer] = rank;
     }
-    ranked[pkg] = own;
+    ranked[posix.normalize(pkg).replace(/\/$/, '')] = own;
   }
   return {
     packages,

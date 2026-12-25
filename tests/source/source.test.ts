@@ -12,6 +12,13 @@ import { tempTree } from '../support/temp-tree.js';
 
 /** Reading the workspace: its packages, their files, each parsed with its comments. */
 describe('source', () => {
+  it('collapses overlapping package paths and requires a src directory', () => {
+    const root = tempTree({ 'packages/a/src/a.ts': '', 'packages/b/src': '' });
+    expect(workspacePackages(root, ['./packages/a/', 'packages/*', 'packages/a'])).toEqual([
+      'packages/a',
+    ]);
+  });
+
   it('finds the packages its patterns name that have a src, once each and in order', () => {
     const root = tempTree({
       'src/index.ts': '',

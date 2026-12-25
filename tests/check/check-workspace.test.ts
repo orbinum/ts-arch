@@ -35,6 +35,22 @@ describe('checkWorkspace', () => {
     ]);
   });
 
+  it('matches layer and layout settings across alternate package spellings', () => {
+    const tree = tempTree({
+      'arch.config.json': JSON.stringify({
+        packages: ['packages/*', './packages/a/'],
+        layers: { './packages/a/': {} },
+        testLayout: ['./packages/a'],
+      }),
+      'packages/a/src/core/a.ts': '/** h */',
+      'packages/a/tests/other/a.test.ts': '/** h */',
+    });
+    expect(checkWorkspace(tree, loadConfig(tree)).map((v) => v.rule)).toEqual([
+      'layers',
+      'test-layout',
+    ]);
+  });
+
   it('reads a repository that is one package, at its root', () => {
     const tree = tempTree({
       'src/a/one.ts': "import { t } from '../b/two.js';\n/** h */\nexport const one = t;",
