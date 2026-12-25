@@ -3,9 +3,12 @@ import type { Violation } from './violation.js';
 
 /**
  * `layers`: inside a package, each top folder of `src/` is a layer with a rank (`ranks`, from the
- * repository's config), and a layer imports only from layers of a lower rank. A layer the config does not rank
- * is reported once per file, so a new one is ranked on purpose. Files at the top of `src/` (the
- * package's barrel, an app's entry) sit above every layer: no layer imports them.
+ * repository's config), and a layer imports only from layers of a lower rank. A layer the config
+ * does not rank is reported once per file, so a new one is ranked on purpose. Files at the top of
+ * `src/` (the package's barrel, an app's entry) sit above every layer: no layer imports them.
+ *
+ * `rankOf`: the rank `ranks` declares for a layer, never what its object inherits: a folder may be
+ * named `constructor`.
  *
  * `layerOf`: the top folder of `src/` a path is in, or null for a file at its top (or `src`
  * itself).
@@ -18,7 +21,8 @@ export function layers(
   const from = layerOf(file.path);
   if (from === null) return [];
   const out: Violation[] = [];
-  if (ranks[from] === undefined)
+  const a = rankOf(ranks, from);
+  if (a === undefined)
     out.push({
       rule: 'layers',
       file: file.rel,
@@ -38,8 +42,7 @@ export function layers(
       });
       continue;
     }
-    const a = ranks[from];
-    const b = ranks[to];
+    const b = rankOf(ranks, to);
     if (a !== undefined && b !== undefined && b >= a)
       out.push({
         rule: 'layers',
@@ -49,6 +52,10 @@ export function layers(
       });
   }
   return out;
+}
+
+function rankOf(ranks: Readonly<Record<string, number>>, layer: string): number | undefined {
+  return Object.hasOwn(ranks, layer) ? ranks[layer] : undefined;
 }
 
 function layerOf(path: string): string | null {

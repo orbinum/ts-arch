@@ -6,6 +6,7 @@ export { headerOf } from './header-of.js';
 export { isBarrel } from './is-barrel.js';
 export { lineOf } from './line-of.js';
 export { listSources } from './list-sources.js';
+export { packageDir } from './package-dir.js';
 export { parseSource } from './parse-source.js';
 export { relativeImports, type RelativeImport } from './relative-imports.js';
 export type { SourceFile } from './source-file.js';

@@ -18,6 +18,11 @@ describe('comments', () => {
     expect(lines(text)).toEqual([2, 3, 4, 5, 6]);
   });
 
+  it('names the line of a comment whatever ends the lines before it', () => {
+    for (const end of ['\r', '\r\n', '\u2028', '\u2029'])
+      expect(lines(['/** h */', '// note', 'const a = 1; // end'].join(end))).toEqual([2, 3]);
+  });
+
   it('passes directives, and slashes inside strings, templates, regexes and JSX text', () => {
     const text = [
       '/** h */',

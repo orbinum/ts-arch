@@ -4,9 +4,10 @@
  *
  * `ArchConfig.packages`: the packages with sources, as their directory from the root: `"."` for a
  * repository that is one package, `"packages/*"` for every folder of `packages/`, or one folder.
- * A package is a folder with a `src/`.
+ * A package is a folder with a `src/`, and one however it is spelled (`./packages/a`,
+ * `packages/a/`), here and in the other fields.
  *
- * `ArchConfig.layers`: per package (as `packages` names it once expanded), the rank of each top
+ * `ArchConfig.layers`: per package (its directory, not a `"group/*"`), the rank of each top
  * folder of its `src/`: a layer imports only from lower ranks. A package missing here is not
  * checked for layers; a layer missing from a package that is, is a violation.
  *

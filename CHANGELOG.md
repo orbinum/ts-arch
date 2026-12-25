@@ -10,6 +10,24 @@ version in `package.json`: the release refuses a version with no section.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Imports with a `.ts` or `.tsx` suffix** are followed by `imports` and `layers`, to exactly the
+  file they name; an explicit `index.ts` or `index.tsx` counts as its folder's barrel. They were
+  skipped.
+- **A field set to `null` in `arch.config.json`** is refused, naming it. It was read as left out, so
+  `"layers": null` turned the rule off.
+- **One package directory is one package however it is spelled** (`packages/a`, `./packages/a`,
+  `packages/a/`), across `packages`, `layers` and `testLayout`; two `layers` entries for the same one
+  are refused. A `src` that is a file makes no package, and a `"group/*"` whose group is a file names
+  none instead of crashing.
+- **`mock-paths`** no longer accepts a folder with no index module. A module written without its
+  extension may also be `.mts` or `.jsx`, and a folder's index any of the extensions a file may have
+  (`index.js`, `index.mjs`).
+- **`layers` reads only the ranks the config declares**: a folder named after a property every object
+  has (`src/constructor`) is reported as unranked, and one named `__proto__` can be ranked.
+- **Line numbers** count every ECMAScript line terminator (LF, CR, U+2028, U+2029, and CRLF as one).
+
 ## [0.1.1] - 2026-12-22
 
 ### Changed

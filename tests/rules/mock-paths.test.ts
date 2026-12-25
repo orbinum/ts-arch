@@ -8,6 +8,8 @@ describe('mockPaths', () => {
     'packages/demo/src/a/one.ts',
     'packages/demo/src/b/index.tsx',
     'packages/demo/src/c.mjs',
+    'packages/demo/src/js/index.js',
+    'packages/demo/src/mjs/index.mjs',
   ]);
   const found = (text: string) =>
     mockPaths(sourceOf('tests/a/one.test.ts', text), (rel) => files.has(rel));
@@ -18,6 +20,8 @@ describe('mockPaths', () => {
       "vi.mock('../../src/b');",
       "vi.mock('../../src/a/one.js');",
       "vi.mock('../../src/c.mjs');",
+      "vi.mock('../../src/js');",
+      "vi.mock('../../src/mjs');",
       "vi.mock('@orbinum/wallet-sdk');",
       'vi.mock(path);',
       "other.mock('../../src/gone');",
