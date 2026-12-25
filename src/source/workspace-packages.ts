@@ -1,5 +1,6 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { isFolder } from './is-folder.js';
 import { packageDir } from './package-dir.js';
 
 /**
@@ -20,8 +21,4 @@ export function workspacePackages(root: string, patterns: readonly string[]): st
   return [...new Set(found.map((path) => packageDir(root, path)))].filter((pkg) =>
     isFolder(join(root, pkg, 'src')),
   );
-}
-
-function isFolder(path: string): boolean {
-  return existsSync(path) && statSync(path).isDirectory();
 }

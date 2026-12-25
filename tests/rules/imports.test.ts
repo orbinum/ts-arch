@@ -50,4 +50,9 @@ describe('imports', () => {
       }),
     ]);
   });
+
+  it('leaves an import expression alone, and follows a require', () => {
+    const text = "const a = () => import('../b/two');\nconst b = require('../b/two');";
+    expect(found('src/a/one.ts', text).map((v) => v.line)).toEqual([2]);
+  });
 });

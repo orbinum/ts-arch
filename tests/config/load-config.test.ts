@@ -50,4 +50,9 @@ describe('loadConfig', () => {
       ['p', [['__proto__', 2]]],
     ]);
   });
+
+  it('refuses a field it does not know: a misspelled one would turn its rule off', () => {
+    expect(() => withConfig({ layer: {} })).toThrow('unknown field layer');
+    expect(withConfig({ $schema: './schema.json' }).packages).toEqual(['.']);
+  });
 });

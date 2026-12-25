@@ -3,7 +3,7 @@ import type { Violation } from './violation.js';
 
 /**
  * `layers`: inside a package, each top folder of `src/` is a layer with a rank (`ranks`, from the
- * repository's config), and a layer imports only from layers of a lower rank. A layer the config
+ * repository's config), and a layer imports only from layers of a lower rank, `import('…')` too. A layer the config
  * does not rank is reported once per file, so a new one is ranked on purpose. Files at the top of
  * `src/` (the package's barrel, an app's entry) sit above every layer: no layer imports them.
  *

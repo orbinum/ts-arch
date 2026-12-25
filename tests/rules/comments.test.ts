@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { comments } from '../../src/rules/index.js';
 import { sourceOf } from '../support/source-of.js';
 
-/** A file's only comment is its header; tool directives are code. */
+/**
+ * A file's only comment is its header; tool directives are code.
+ *
+ * `VITEST`: its directive, in two parts: Vitest reads this file for it.
+ */
+const VITEST = ['@vitest', 'environment'].join('-');
+
 describe('comments', () => {
   const lines = (text: string) => comments(sourceOf('src/a.tsx', text)).map((v) => v.line);
 
@@ -35,5 +41,12 @@ describe('comments', () => {
       '/// <reference types="vite/client" />',
     ].join('\n');
     expect(lines(text)).toEqual([]);
+  });
+
+  it('passes a directive in a JSDoc block of its own, before the header', () => {
+    const directive = `/** ${VITEST} jsdom */`;
+    expect(lines(`${directive}\n/** h */\nconst a = 1;`)).toEqual([]);
+    expect(lines(`${directive}\nimport x from 'y';\n/** h */\nconst a = x;`)).toEqual([]);
+    expect(lines('/** */\nconst a = 1;')).toEqual([1]);
   });
 });

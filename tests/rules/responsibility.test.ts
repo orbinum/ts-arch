@@ -45,4 +45,10 @@ describe('responsibility', () => {
     expect(found('export function a() {}\nexport default () => 1;')).toHaveLength(1);
     expect(found('export function a() {}\nexport function b() {}', 'src/x/index.ts')).toEqual([]);
   });
+
+  it('counts a default export by name, and a function once however many names it has', () => {
+    expect(found('function a() {}\nexport function b() {}\nexport default a;')).toHaveLength(1);
+    expect(found('export function a() {}\nexport { a as b };\nexport default a;')).toEqual([]);
+    expect(found('export function a() {}\nconst LIMIT = 1;\nexport default LIMIT;')).toEqual([]);
+  });
 });

@@ -5,6 +5,7 @@
  * Layered bottom-up, each layer depending only on those below it:
  *
  * ```
+ * command   what `orbinum-arch` prints and its exit code (`run`)
  * check     every rule over a repository (`checkWorkspace`)
  * rules     one rule per file, each turning a file into the violations it finds
  * source    reading a repository: its packages, their files parsed with their comments

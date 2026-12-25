@@ -1,3 +1,5 @@
+import { mkdirSync, rmdirSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   isBarrel,
@@ -43,18 +45,22 @@ describe('source', () => {
     expect(workspacePackages(root, ['packages/file', 'group/*', 'group'])).toEqual([]);
   });
 
-  it('lists the TypeScript files of a folder in order, skipping declarations and build output', () => {
+  it('lists the TypeScript files of a folder in order, skipping declarations and node_modules', () => {
     const root = tempTree({
       'packages/a/src/b.ts': 'export const b = 1;',
       'packages/a/src/a/x.tsx': 'export const x = <div />;',
       'packages/a/src/types.d.ts': 'declare const t: number;',
       'packages/a/src/style.css': '',
-      'packages/a/src/dist/y.ts': '',
+      'packages/a/src/dist/y.mts': '',
+      'packages/a/src/coverage/c.cts': '',
+      'packages/a/src/types.d.mts': '',
       'packages/a/src/node_modules/z.ts': '',
     });
     expect(listSources(root, 'packages/a', 'src').map((f) => f.rel)).toEqual([
       'packages/a/src/a/x.tsx',
       'packages/a/src/b.ts',
+      'packages/a/src/coverage/c.cts',
+      'packages/a/src/dist/y.mts',
     ]);
     expect(listSources(root, 'packages/a', 'tests')).toEqual([]);
   });
@@ -74,16 +80,16 @@ describe('source', () => {
       "import { t } from './two';\nexport * from '../b';\nimport 'polyfill';\nconst z = 1;",
     );
     expect(relativeImports(file, paths)).toEqual([
-      { kind: 'file', target: 'src/a/two.tsx', at: 0 },
-      { kind: 'dir', target: 'src/b', at: 27 },
+      { kind: 'file', target: 'src/a/two.tsx', at: 0, lazy: false },
+      { kind: 'dir', target: 'src/b', at: 27, lazy: false },
     ]);
     const nodeNext = sourceOf(
       'src/a/one.ts',
       "import { t } from './two.js';\nexport * from '../b/index.js';",
     );
     expect(relativeImports(nodeNext, paths)).toEqual([
-      { kind: 'file', target: 'src/a/two.tsx', at: 0 },
-      { kind: 'dir', target: 'src/b', at: 30 },
+      { kind: 'file', target: 'src/a/two.tsx', at: 0, lazy: false },
+      { kind: 'dir', target: 'src/b', at: 30, lazy: false },
     ]);
   });
 
@@ -115,5 +121,61 @@ describe('source', () => {
     }
     expect(lineOf('a\r\nb', 2)).toBe(1);
     expect(lineOf('a\n\rb', 3)).toBe(3);
+  });
+
+  it('follows a linked folder but not a cycle, and passes over a link to nothing', () => {
+    const root = tempTree({ 'src/a.ts': '', 'shared/b.ts': '' });
+    const link = (to: string, at: string) =>
+      symlinkSync(join(root, to), join(root, at), 'junction');
+    link('src', 'src/again');
+    link('shared', 'src/shared');
+    mkdirSync(join(root, 'gone'));
+    link('gone', 'src/gone');
+    link('gone', 'tests');
+    rmdirSync(join(root, 'gone'));
+    expect(listSources(root, '.', 'src').map((f) => f.path)).toEqual([
+      'src/a.ts',
+      'src/shared/b.ts',
+    ]);
+    expect(listSources(root, '.', 'tests')).toEqual([]);
+  });
+
+  it('refuses a source it cannot read', () => {
+    const root = tempTree({ 'src/a.ts': '' });
+    mkdirSync(join(root, 'gone'));
+    symlinkSync(join(root, 'gone'), join(root, 'src/b.ts'), 'junction');
+    rmdirSync(join(root, 'gone'));
+    expect(() => listSources(root, '.', 'src')).toThrow('b.ts');
+  });
+
+  it('reads every form an import takes', () => {
+    const text = [
+      "import t = require('./two');",
+      "export type T = import('./two').T;",
+      'export const lazy = () => import(`./two`);',
+      "export const r = require('./two');",
+      "export const none = [require(...a), require(), import(t), import(`./${t}`), other('./two')];",
+      'import n = t.n;',
+    ].join('\n');
+    const file = sourceOf('src/a/one.ts', text);
+    const found = relativeImports(file, new Set(['src/a/two.ts']));
+    expect(found.map((i) => [lineOf(text, i.at), i.lazy])).toEqual([
+      [1, false],
+      [2, false],
+      [3, true],
+      [4, false],
+    ]);
+  });
+
+  it('resolves a trailing slash to a folder only, and .mjs and .cjs to their sources', () => {
+    const paths = new Set(['src/b.ts', 'src/b/index.mts', 'src/a/m.mts', 'src/a/c.cts']);
+    const reached = (specifier: string) =>
+      relativeImports(sourceOf('src/a/one.ts', `import '${specifier}';`), paths).map(
+        (i) => `${i.kind} ${i.target}`,
+      );
+    expect(reached('../b/')).toEqual(['dir src/b']);
+    expect(reached('../b')).toEqual(['file src/b.ts']);
+    expect(reached('./m.mjs')).toEqual(['file src/a/m.mts']);
+    expect(reached('./c.cjs')).toEqual(['file src/a/c.cts']);
   });
 });

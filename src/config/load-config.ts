@@ -6,7 +6,9 @@ import type { ArchConfig } from './arch-config.js';
  * The `arch.config.json` at `root`, with what it leaves out filled in: one package at the root,
  * no layers, `support/` and `integration/` as the extra test folders, and every package's tests
  * mirroring its `src/`. Throws, naming the field, on a file that is not that shape, a field set to
- * `null` included: a config the rules misread would pass what it meant to stop.
+ * `null` or one it does not know included: a config the rules misread would pass what it meant to stop.
+ *
+ * `FIELDS`: what the file may hold; `$schema` is for the editor.
  *
  * `ranksOf`: `value` as the rank of each layer of the package `pkg`, or a throw naming the field.
  *
@@ -14,11 +16,15 @@ import type { ArchConfig } from './arch-config.js';
  *
  * `strings`: `value` as a list of strings, or a throw naming `field`.
  */
+const FIELDS: readonly string[] = ['$schema', 'packages', 'layers', 'testFolders', 'testLayout'];
+
 export function loadConfig(root: string): ArchConfig {
   const path = join(root, 'arch.config.json');
   const raw = existsSync(path) ? parsed(readFileSync(path, 'utf8')) : {};
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
     throw new Error('arch.config.json: not an object');
+  const unknown = Object.keys(raw).find((name) => !FIELDS.includes(name));
+  if (unknown !== undefined) throw new Error(`arch.config.json: unknown field ${unknown}`);
   const given: Record<string, unknown> = { ...raw };
   const {
     packages = ['.'],

@@ -20,4 +20,9 @@ describe('barrels', () => {
     expect(barrels(sourceOf('src/x/index.ts', text)).map((v) => v.line)).toEqual([2, 3]);
     expect(barrels(sourceOf('src/x/a.ts', text))).toEqual([]);
   });
+
+  it('passes a use client', () => {
+    const text = "'use client';\n/** h */\nexport { a } from './a';";
+    expect(barrels(sourceOf('src/x/index.mts', text))).toEqual([]);
+  });
 });
