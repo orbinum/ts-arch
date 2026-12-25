@@ -26,9 +26,17 @@ export function relativeImports(file: SourceFile, paths: ReadonlySet<string>): R
         ? s.source
         : null;
     if (!source || typeof source.value !== 'string' || !source.value.startsWith('.')) continue;
-    const base = posix
-      .normalize(posix.join(posix.dirname(file.path), source.value))
-      .replace(/\.(js|jsx|mjs)$/, '');
+    const path = posix.join(posix.dirname(file.path), source.value);
+    if (/\.tsx?$/.test(path)) {
+      if (paths.has(path)) {
+        const dir = posix.dirname(path);
+        if (/^index\.tsx?$/.test(posix.basename(path)))
+          out.push({ kind: 'dir', target: dir, at: s.start });
+        else out.push({ kind: 'file', target: path, at: s.start });
+      }
+      continue;
+    }
+    const base = path.replace(/\.(js|jsx|mjs)$/, '');
     const bare = base.replace(/\/index$/, '');
     if (['.ts', '.tsx'].some((ext) => paths.has(`${base}${ext}`)) && !base.endsWith('/index'))
       out.push({
