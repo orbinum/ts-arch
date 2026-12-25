@@ -35,4 +35,19 @@ describe('loadConfig', () => {
     );
     expect(() => withConfig({ testFolders: [1] })).toThrow('testFolders is not a list of strings');
   });
+
+  it('refuses a field set to null: it is a wrong value, not a missing one', () => {
+    expect(() => withConfig({ layers: null })).toThrow('layers is not an object');
+    for (const name of ['packages', 'testFolders', 'testLayout'])
+      expect(() => withConfig({ [name]: null })).toThrow(`${name} is not a list of strings`);
+  });
+
+  it('keeps the ranks of a package or a layer named __proto__ as its own', () => {
+    const text = '{ "layers": { "__proto__": { "a": 1 }, "p": { "__proto__": 2 } } }';
+    const { layers } = loadConfig(tempTree({ 'arch.config.json': text }));
+    expect(Object.entries(layers).map(([pkg, ranks]) => [pkg, Object.entries(ranks)])).toEqual([
+      ['__proto__', [['a', 1]]],
+      ['p', [['__proto__', 2]]],
+    ]);
+  });
 });

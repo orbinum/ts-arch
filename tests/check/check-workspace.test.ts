@@ -45,4 +45,48 @@ describe('checkWorkspace', () => {
       expect.objectContaining({ rule: 'imports', file: 'src/a/one.ts', line: 1 }),
     ]);
   });
+
+  it('checks a package once, with its layers and layout, however the config spells it', () => {
+    const tree = tempTree({
+      'arch.config.json': JSON.stringify({
+        packages: ['packages/*', './packages/p/'],
+        layers: { './packages/p/': {} },
+        testLayout: ['./packages/p'],
+      }),
+      'packages/p/src/a/x.ts': '/** h */',
+      'packages/p/tests/misc/x.test.ts': '/** h */',
+    });
+    expect(checkWorkspace(tree, loadConfig(tree)).map((v) => `${v.file} ${v.rule}`)).toEqual([
+      'packages/p/src/a/x.ts layers',
+      'packages/p/tests/misc/x.test.ts test-layout',
+    ]);
+  });
+
+  it('refuses two layers entries for one package', () => {
+    const tree = tempTree({
+      'arch.config.json': JSON.stringify({ layers: { '.': { a: 1 }, './': { a: 2 } } }),
+    });
+    expect(() => checkWorkspace(tree, loadConfig(tree))).toThrow('layers names . more than once');
+  });
+
+  it('checks no layers in a package named after an inherited property that ranks none', () => {
+    const tree = tempTree({
+      'arch.config.json': JSON.stringify({ packages: ['constructor'] }),
+      'constructor/src/a/x.ts': '/** h */',
+    });
+    expect(checkWorkspace(tree, loadConfig(tree))).toEqual([]);
+  });
+
+  it('takes a mocked folder for a module only when it has an index', () => {
+    const tree = tempTree({
+      'src/bare/x.ts': '/** h */',
+      'src/js/index.js': '',
+      'src/mjs/index.mjs': '',
+      'tests/x.test.ts':
+        "/** h */\nvi.mock('../src/bare');\nvi.mock('../src/js');\nvi.mock('../src/mjs');\nvi.mock('../src/bare/x.ts');",
+    });
+    expect(checkWorkspace(tree, loadConfig(tree))).toEqual([
+      expect.objectContaining({ rule: 'mock-paths', file: 'tests/x.test.ts', line: 2 }),
+    ]);
+  });
 });

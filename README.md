@@ -17,7 +17,7 @@ One standard for every repository. The rules take no options.
 | `imports` | Entering another folder goes through its barrel (`../crypto`, never `../crypto/bytes`); a file of its own or an ancestor folder is imported as itself. Imports of packages and of non-modules (JSON, CSS, assets) are not checked |
 | `layers` | Each top folder of a package's `src/` is a layer with a rank, and imports only from lower ranks: layers of one rank import none of each other. A file at the top of `src/` (the barrel, an entry) sits above every layer, and no layer imports it |
 | `test-layout` | A package's `tests/` mirrors its `src/`: a test sits in the folder named after the folder of `src/` it tests, at the top of `tests/`, or under an allowed test folder |
-| `mock-paths` | A relative module that `vi.mock`, `vi.doMock`, `vi.unmock`, `vi.importActual` or `vi.importMock` names exists. Vitest mocks a missing one silently, and the test runs the real module |
+| `mock-paths` | A relative module that `vi.mock`, `vi.doMock`, `vi.unmock`, `vi.importActual` or `vi.importMock` names exists: a file, or a folder with an index module (`index.ts`, `index.js`, `index.mjs`…). Vitest mocks a missing one silently, and the test runs the real module |
 | `singletons` | No instance built at module scope: a top-level `const x = new C()`, exported or not, or one property deep (`{ svc: new C() }`). A function builds it, for whoever calls it |
 | `casts` | Every cast (`x as T`, `<T>x`) has its own `SAFETY:` paragraph in the header saying what guarantees it; the casts past the count of notes are reported. `as const`, `as unknown` (the widening half of a double cast) and `satisfies` are not counted |
 
@@ -29,8 +29,9 @@ One standard for every repository. The rules take no options.
 Every `.ts` and `.tsx` file under each package's `src/` and `tests/`, in path
 order. Declaration files (`.d.ts`) are left out, and `node_modules`, `dist`,
 `coverage`, `.turbo` and `.expo` are never entered. Relative imports resolve to
-a file (`./a`, `./a.ts`) or a folder's barrel (`./a`, `./a/index`), with or
-without a `.js` suffix (`./a.js` names `./a.ts`, for repositories on `nodenext`).
+a file (`./a`, `./a.ts`) or a folder's barrel (`./a`, `./a/index`,
+`./a/index.ts`), with or without a `.js` suffix (`./a.js` names `./a.ts`, for
+repositories on `nodenext`). A `.ts` or `.tsx` suffix names exactly that file.
 
 ## Config
 
@@ -48,8 +49,8 @@ optional, and a repository without the file is one package at its root.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `packages` | `["."]` | The packages with a `src/`: `"."` for the root, `"group/*"` for every folder of `group/`, or one folder. A folder without a `src/` is skipped |
-| `layers` | `{}` | Per package (as `packages` names it once expanded), the rank of each top folder of its `src/`, as a whole number. A package left out is not checked for layers; a folder left out of a ranked package is a violation, so a new layer is ranked on purpose |
+| `packages` | `["."]` | The packages with a `src/`: `"."` for the root, `"group/*"` for every folder of `group/`, or one folder. A folder without a `src/` folder is skipped, and one directory is one package however it is spelled (`packages/a`, `./packages/a`, `packages/a/`) |
+| `layers` | `{}` | Per package (its directory, in any of those spellings but only once, not a `"group/*"`), the rank of each top folder of its `src/`, as a whole number. A package left out is not checked for layers; a folder left out of a ranked package is a violation, so a new layer is ranked on purpose |
 | `testFolders` | `["support", "integration"]` | Folders a `tests/` may hold besides the mirror of `src/`, at any depth |
 | `testLayout` | `packages` | The packages whose `tests/` must mirror `src/`, in the same forms as `packages` |
 
@@ -63,7 +64,7 @@ A monorepo whose apps keep build tests outside the mirror:
 }
 ```
 
-A config that is not this shape is refused, naming the field
+A config that is not this shape, a field set to `null` included, is refused, naming the field
 (`arch.config.json: layers.packages/core.ops is not a whole number`).
 
 ## Use

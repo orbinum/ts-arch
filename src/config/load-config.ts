@@ -5,8 +5,10 @@ import type { ArchConfig } from './arch-config.js';
 /**
  * The `arch.config.json` at `root`, with what it leaves out filled in: one package at the root,
  * no layers, `support/` and `integration/` as the extra test folders, and every package's tests
- * mirroring its `src/`. Throws, naming the field, on a file that is not that shape: a config the
- * rules misread would pass what it meant to stop.
+ * mirroring its `src/`. Throws, naming the field, on a file that is not that shape, a field set to
+ * `null` included: a config the rules misread would pass what it meant to stop.
+ *
+ * `ranksOf`: `value` as the rank of each layer of the package `pkg`, or a throw naming the field.
  *
  * `parsed`: the file's text as JSON, or a throw naming the file.
  *
@@ -17,29 +19,35 @@ export function loadConfig(root: string): ArchConfig {
   const raw = existsSync(path) ? parsed(readFileSync(path, 'utf8')) : {};
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
     throw new Error('arch.config.json: not an object');
-  const field = (name: string): unknown => Object.entries(raw).find(([k]) => k === name)?.[1];
-  const packages = strings(field('packages') ?? ['.'], 'packages');
-  const layers = field('layers') ?? {};
+  const given: Record<string, unknown> = { ...raw };
+  const {
+    packages = ['.'],
+    layers = {},
+    testFolders = ['support', 'integration'],
+    testLayout = packages,
+  } = given;
   if (typeof layers !== 'object' || layers === null || Array.isArray(layers))
     throw new Error('arch.config.json: layers is not an object');
-  const ranked: Record<string, Record<string, number>> = {};
-  for (const [pkg, ranks] of Object.entries(layers)) {
-    if (typeof ranks !== 'object' || ranks === null || Array.isArray(ranks))
-      throw new Error(`arch.config.json: layers.${pkg} is not an object`);
-    const own: Record<string, number> = {};
-    for (const [layer, rank] of Object.entries(ranks)) {
+  return {
+    packages: strings(packages, 'packages'),
+    layers: Object.fromEntries(
+      Object.entries(layers).map(([pkg, ranks]) => [pkg, ranksOf(ranks, pkg)]),
+    ),
+    testFolders: strings(testFolders, 'testFolders'),
+    testLayout: strings(testLayout, 'testLayout'),
+  };
+}
+
+function ranksOf(value: unknown, pkg: string): Record<string, number> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    throw new Error(`arch.config.json: layers.${pkg} is not an object`);
+  return Object.fromEntries(
+    Object.entries(value).map(([layer, rank]) => {
       if (typeof rank !== 'number' || !Number.isInteger(rank))
         throw new Error(`arch.config.json: layers.${pkg}.${layer} is not a whole number`);
-      own[layer] = rank;
-    }
-    ranked[pkg] = own;
-  }
-  return {
-    packages,
-    layers: ranked,
-    testFolders: strings(field('testFolders') ?? ['support', 'integration'], 'testFolders'),
-    testLayout: strings(field('testLayout') ?? packages, 'testLayout'),
-  };
+      return [layer, rank];
+    }),
+  );
 }
 
 function parsed(text: string): unknown {

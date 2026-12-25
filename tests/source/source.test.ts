@@ -26,6 +26,23 @@ describe('source', () => {
     expect(workspacePackages(root, ['.'])).toEqual(['.']);
   });
 
+  it('names a package once however it is spelled, and takes no file for a folder', () => {
+    const root = tempTree({
+      'src/index.ts': '',
+      'packages/a/src/index.ts': '',
+      'packages/file/src': '',
+      'packages/README.md': '',
+      group: '',
+    });
+    const spelled = ['./packages/a', 'packages/a/', 'packages//a', 'packages/x/../a', 'packages/a'];
+    for (const one of spelled) expect(workspacePackages(root, [one])).toEqual(['packages/a']);
+    expect(workspacePackages(root, [...spelled, './packages/*', 'packages/*/'])).toEqual([
+      'packages/a',
+    ]);
+    expect(workspacePackages(root, ['./', '.'])).toEqual(['.']);
+    expect(workspacePackages(root, ['packages/file', 'group/*', 'group'])).toEqual([]);
+  });
+
   it('lists the TypeScript files of a folder in order, skipping declarations and build output', () => {
     const root = tempTree({
       'packages/a/src/b.ts': 'export const b = 1;',
@@ -68,5 +85,35 @@ describe('source', () => {
       { kind: 'file', target: 'src/a/two.tsx', at: 0 },
       { kind: 'dir', target: 'src/b', at: 30 },
     ]);
+  });
+
+  it('resolves a TypeScript suffix to exactly the file it names', () => {
+    const paths = new Set([
+      'src/a/one.ts',
+      'src/a/two.tsx',
+      'src/a/both.ts',
+      'src/a/both.tsx',
+      'src/b/index.ts',
+    ]);
+    const reached = (specifier: string) =>
+      relativeImports(sourceOf('src/a/one.ts', `import '${specifier}';`), paths).map(
+        (i) => `${i.kind} ${i.target}`,
+      );
+    expect(reached('./two.tsx')).toEqual(['file src/a/two.tsx']);
+    expect(reached('./both.ts')).toEqual(['file src/a/both.ts']);
+    expect(reached('./both.tsx')).toEqual(['file src/a/both.tsx']);
+    expect(reached('../b/index.ts')).toEqual(['dir src/b']);
+    expect(reached('./two.ts')).toEqual([]);
+    expect(reached('../b/index.tsx')).toEqual([]);
+  });
+
+  it('counts a line for each ECMAScript terminator, a CRLF as one', () => {
+    for (const end of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
+      const text = `a${end}${end}b`;
+      expect(lineOf(text, 0)).toBe(1);
+      expect(lineOf(text, text.indexOf('b'))).toBe(3);
+    }
+    expect(lineOf('a\r\nb', 2)).toBe(1);
+    expect(lineOf('a\n\rb', 3)).toBe(3);
   });
 });

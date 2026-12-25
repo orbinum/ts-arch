@@ -7,17 +7,21 @@ import type { Violation } from './violation.js';
  * `mockPaths`: a relative module that `vi.mock`, `vi.doMock`, `vi.unmock`, `vi.importActual` or
  * `vi.importMock` names exists. TypeScript reads that path as a plain string, and Vitest mocks a
  * module that is not there without a word, so a test whose module moved runs the real one. Found
- * anywhere in the file; `exists` answers for a path from the workspace root.
+ * anywhere in the file; `isFile` says whether a path from the workspace root is a file: a folder
+ * is a module only through its index.
  *
  * `MOCKERS`: the `vi` methods whose first argument is a module path.
  *
- * `RESOLVED`: what a written path may stand for, as the bundler resolves it; a `.js` path may
- * stand for its `.ts` source too.
+ * `EXTENSIONS`: what a module written without its extension may end in, as the bundler resolves it.
+ *
+ * `RESOLVED`: what a written path may stand for: the file itself, one of `EXTENSIONS`, or a
+ * folder's index; a `.js` path may stand for its `.ts` source too.
  */
 const MOCKERS: readonly string[] = ['mock', 'doMock', 'unmock', 'importActual', 'importMock'];
-const RESOLVED: readonly string[] = ['', '.ts', '.tsx', '.js', '.mjs', '/index.ts', '/index.tsx'];
+const EXTENSIONS: readonly string[] = ['.ts', '.tsx', '.mts', '.js', '.jsx', '.mjs'];
+const RESOLVED: readonly string[] = ['', ...EXTENSIONS, ...EXTENSIONS.map((ext) => `/index${ext}`)];
 
-export function mockPaths(file: SourceFile, exists: (rel: string) => boolean): Violation[] {
+export function mockPaths(file: SourceFile, isFile: (rel: string) => boolean): Violation[] {
   const out: Violation[] = [];
   new Visitor({
     CallExpression(call) {
@@ -36,7 +40,7 @@ export function mockPaths(file: SourceFile, exists: (rel: string) => boolean): V
         return;
       const base = posix.join(posix.dirname(file.rel), first.value);
       const bases = [base, base.replace(/\.m?js$/, '')];
-      if (bases.some((b) => RESOLVED.some((ext) => exists(`${b}${ext}`)))) return;
+      if (bases.some((b) => RESOLVED.some((ext) => isFile(`${b}${ext}`)))) return;
       out.push({
         rule: 'mock-paths',
         file: file.rel,

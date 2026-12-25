@@ -28,6 +28,13 @@ describe('imports', () => {
     expect(found('src/a/sub/deep.ts', "import { x } from '../one';")).toEqual([]);
   });
 
+  it('follows an import that spells its TypeScript extension', () => {
+    const text = "import { t } from '../b/two.tsx';\nimport { y } from '../b/index.ts';";
+    expect(found('src/a/one.ts', text)).toEqual([
+      expect.objectContaining({ line: 1, message: expect.stringContaining('src/b/two.tsx') }),
+    ]);
+  });
+
   it('flags a file of a sibling or child folder, by line', () => {
     const text = "import { t } from '../b/two';\nexport { d } from './sub/deep';";
     expect(found('src/a/one.ts', text)).toEqual([
