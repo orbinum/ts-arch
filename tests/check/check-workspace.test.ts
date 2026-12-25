@@ -29,9 +29,9 @@ describe('checkWorkspace', () => {
       'packages/p/src/ops/a.ts header',
       'packages/p/src/ops/a.ts comments',
       'packages/p/src/ops/a.ts responsibility',
+      'packages/p/tests/misc/a.test.ts test-layout',
       'packages/p/tests/misc/a.test.ts comments',
       'packages/p/tests/misc/a.test.ts mock-paths',
-      'packages/p/tests/misc/a.test.ts test-layout',
     ]);
   });
 
@@ -65,6 +65,7 @@ describe('checkWorkspace', () => {
   it('refuses two layers entries for one package', () => {
     const tree = tempTree({
       'arch.config.json': JSON.stringify({ layers: { '.': { a: 1 }, './': { a: 2 } } }),
+      'src/a/x.ts': '/** h */',
     });
     expect(() => checkWorkspace(tree, loadConfig(tree))).toThrow('layers names . more than once');
   });
@@ -83,10 +84,57 @@ describe('checkWorkspace', () => {
       'src/js/index.js': '',
       'src/mjs/index.mjs': '',
       'tests/x.test.ts':
-        "/** h */\nvi.mock('../src/bare');\nvi.mock('../src/js');\nvi.mock('../src/mjs');\nvi.mock('../src/bare/x.ts');",
+        "/** h */\nvi.mock('../src/bare');\nvi.mock('../src/js');\nvi.mock('../src/mjs');\nvi.mock('../src/bare/x.ts');\nvi.mock('../src/bare/x.ts/y');",
     });
     expect(checkWorkspace(tree, loadConfig(tree))).toEqual([
       expect.objectContaining({ rule: 'mock-paths', file: 'tests/x.test.ts', line: 2 }),
+      expect.objectContaining({ rule: 'mock-paths', file: 'tests/x.test.ts', line: 6 }),
+    ]);
+  });
+
+  it('refuses a config that names no package: nothing would be read', () => {
+    const files = { 'packages/a/src/a/x.ts': '/** h */' };
+    const checked = (config: object) => () => {
+      const tree = tempTree({ ...files, 'arch.config.json': JSON.stringify(config) });
+      return checkWorkspace(tree, loadConfig(tree));
+    };
+    expect(checked({ packages: ['pakages/*'] })).toThrow('packages: pakages/* names no package');
+    expect(checked({})).toThrow('packages: . names no package');
+    const packages = ['packages/*'];
+    expect(checked({ packages, testLayout: ['apps/*'] })).toThrow('testLayout: apps/* names no');
+    expect(checked({ packages, layers: { 'packages/b': { a: 1 } } })).toThrow(
+      'layers.packages/b is none of the packages',
+    );
+    expect(checked({ packages, layers: { 'packages/a': { a: 1 } } })()).toEqual([]);
+  });
+
+  it('flags a rank for a layer that is not there', () => {
+    const tree = tempTree({
+      'arch.config.json': JSON.stringify({ layers: { '.': { a: 1, gone: 2, 'top.ts': 3 } } }),
+      'src/a/x.ts': '/** h */',
+      'src/top.ts': '/** h */',
+    });
+    expect(checkWorkspace(tree, loadConfig(tree)).map((v) => `${v.file} ${v.message}`)).toEqual([
+      expect.stringContaining('arch.config.json layer gone has a rank but no folder in src'),
+      expect.stringContaining('arch.config.json layer top.ts has a rank'),
+    ]);
+  });
+
+  it('flags a relative import past the barrel of another package, by line', () => {
+    const tree = tempTree({
+      'arch.config.json': JSON.stringify({ packages: ['packages/*'] }),
+      'packages/a/src/x.ts':
+        "import { c } from '../../b/src/in/c';\nimport { b } from '../../b/src/in';\n/** h */\n// late",
+      'packages/b/src/in/index.ts': '/** h */',
+      'packages/b/src/in/c.ts': '/** h */',
+    });
+    expect(checkWorkspace(tree, loadConfig(tree))).toEqual([
+      expect.objectContaining({
+        rule: 'imports',
+        line: 1,
+        message: expect.stringContaining('packages/b/src/in/c.ts'),
+      }),
+      expect.objectContaining({ rule: 'comments', line: 4 }),
     ]);
   });
 });

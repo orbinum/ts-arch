@@ -48,4 +48,18 @@ describe('mockPaths', () => {
       }),
     ]);
   });
+
+  it('reads a path written as an import, as a template or with a query', () => {
+    const text = [
+      "vi.mock(import('../../src/a/one'));",
+      "vi.mock('../../src/a/one.ts?raw');",
+      'vi.mock(...a);',
+      'vi.mock(5);',
+      'vi.mock();',
+      "vi.mock(import('../../src/gone'));",
+      'vi.mock(`../../src/gone`);',
+      "vi.mock('../../src/gone?raw');",
+    ].join('\n');
+    expect(found(text).map((v) => v.line)).toEqual([6, 7, 8]);
+  });
 });

@@ -10,15 +10,15 @@ One standard for every repository. The rules take no options.
 
 | Rule | What it asks |
 | --- | --- |
-| `header` | A file opens with one JSDoc block, right after its imports (at the top when it imports nothing): what it is, and a `` `name`: `` paragraph for each thing a reader needs |
+| `header` | A file opens with one JSDoc block, right after its imports (at the top when it imports nothing): what it is, and a `` `name`: `` paragraph for each thing a reader needs. An empty block or a tool directive is no header, and a `'use client'` may come first |
 | `comments` | That header is the file's only comment. Tool directives are code and stay where the tool reads them: `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck`, `oxlint-disable`/`-enable`, `eslint-disable`/`-enable`, `@vitest-environment`, `@vite-ignore`, `#__PURE__`/`@__PURE__`, `/// <reference>` |
-| `responsibility` | At most one exported function or class per file, counted through `export { … }` lists and default exports; its types, constants and private helpers may sit beside it. Barrels are left to `barrels` |
-| `barrels` | An `index.ts` only re-exports: imports, `export … from`, and `export { … }` of what it imported |
-| `imports` | Entering another folder goes through its barrel (`../crypto`, never `../crypto/bytes`); a file of its own or an ancestor folder is imported as itself. Imports of packages and of non-modules (JSON, CSS, assets) are not checked |
-| `layers` | Each top folder of a package's `src/` is a layer with a rank, and imports only from lower ranks: layers of one rank import none of each other. A file at the top of `src/` (the barrel, an entry) sits above every layer, and no layer imports it |
+| `responsibility` | At most one exported function or class per file, counted once each, through `export { … }` lists and default exports; its types, constants and private helpers may sit beside it. Barrels are left to `barrels` |
+| `barrels` | An `index.ts` only re-exports: imports, `export … from`, and `export { … }` of what it imported (and a `'use client'`) |
+| `imports` | Entering another folder goes through its barrel (`../crypto`, never `../crypto/bytes`); a file of its own or an ancestor folder is imported as itself. It holds between packages too, when one reaches another by a relative path. An `import('…')` expression may name a file, to load it on its own. Imports of packages and of non-modules (JSON, CSS, assets) are not checked |
+| `layers` | Each top folder of a package's `src/` is a layer with a rank, and imports only from lower ranks: layers of one rank import none of each other. A file at the top of `src/` (the barrel, an entry) sits above every layer, and no layer imports it. A rank for a folder that is not there is a violation |
 | `test-layout` | A package's `tests/` mirrors its `src/`: a test sits in the folder named after the folder of `src/` it tests, at the top of `tests/`, or under an allowed test folder |
-| `mock-paths` | A relative module that `vi.mock`, `vi.doMock`, `vi.unmock`, `vi.importActual` or `vi.importMock` names exists: a file, or a folder with an index module (`index.ts`, `index.js`, `index.mjs`…). Vitest mocks a missing one silently, and the test runs the real module |
-| `singletons` | No instance built at module scope: a top-level `const x = new C()`, exported or not, or one property deep (`{ svc: new C() }`). A function builds it, for whoever calls it |
+| `mock-paths` | A relative module that `vi.mock`, `vi.doMock`, `vi.unmock`, `vi.importActual` or `vi.importMock` names exists: a file, or a folder with an index module (`index.ts`, `index.js`, `index.mjs`…), written as text or as `import('…')`. Vitest mocks a missing one silently, and the test runs the real module |
+| `singletons` | No instance built at module scope: a top-level `const x = new C()`, exported or not, a default export, a statement of its own, a class's `static` property, or one step inside an object or an array (`{ svc: new C() }`), through casts, `await`, `??` and `? :`. A function builds it, for whoever calls it |
 | `casts` | Every cast (`x as T`, `<T>x`) has its own `SAFETY:` paragraph in the header saying what guarantees it; the casts past the count of notes are reported. `as const`, `as unknown` (the widening half of a double cast) and `satisfies` are not counted |
 
 `src/` answers to all of them. `tests/` answers to `header`, `comments`,
@@ -26,12 +26,13 @@ One standard for every repository. The rules take no options.
 
 ### What it reads
 
-Every `.ts` and `.tsx` file under each package's `src/` and `tests/`, in path
-order. Declaration files (`.d.ts`) are left out, and `node_modules`, `dist`,
-`coverage`, `.turbo` and `.expo` are never entered. Relative imports resolve to
+Every `.ts`, `.tsx`, `.mts` and `.cts` file under each package's `src/` and `tests/`, in path
+order. Declaration files (`.d.ts`) are left out, and `node_modules`,
+`.turbo` and `.expo` are never entered. Imports are read in every form: `import`,
+`export … from`, `require()` and `import('…')`, in code or in a type. Relative ones resolve to
 a file (`./a`, `./a.ts`) or a folder's barrel (`./a`, `./a/index`,
 `./a/index.ts`), with or without a `.js` suffix (`./a.js` names `./a.ts`, for
-repositories on `nodenext`). A `.ts` or `.tsx` suffix names exactly that file.
+repositories on `nodenext`). A TypeScript suffix names exactly that file.
 
 ## Config
 
@@ -49,10 +50,10 @@ optional, and a repository without the file is one package at its root.
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `packages` | `["."]` | The packages with a `src/`: `"."` for the root, `"group/*"` for every folder of `group/`, or one folder. A folder without a `src/` folder is skipped, and one directory is one package however it is spelled (`packages/a`, `./packages/a`, `packages/a/`) |
-| `layers` | `{}` | Per package (its directory, in any of those spellings but only once, not a `"group/*"`), the rank of each top folder of its `src/`, as a whole number. A package left out is not checked for layers; a folder left out of a ranked package is a violation, so a new layer is ranked on purpose |
+| `packages` | `["."]` | The packages with a `src/`: `"."` for the root, `"group/*"` for every folder of `group/`, or one folder. In a group, a folder without a `src/` folder is skipped; an entry that names no package at all is refused. One directory is one package however it is spelled (`packages/a`, `./packages/a`, `packages/a/`) |
+| `layers` | `{}` | Per package (its directory, in any of those spellings but only once, not a `"group/*"`; one `packages` does not name is refused), the rank of each top folder of its `src/`, as a whole number. A package left out is not checked for layers; a folder left out of a ranked package is a violation, so a new layer is ranked on purpose |
 | `testFolders` | `["support", "integration"]` | Folders a `tests/` may hold besides the mirror of `src/`, at any depth |
-| `testLayout` | `packages` | The packages whose `tests/` must mirror `src/`, in the same forms as `packages` |
+| `testLayout` | `packages` | The packages whose `tests/` must mirror `src/`, in the same forms as `packages`; an entry that names none is refused |
 
 A monorepo whose apps keep build tests outside the mirror:
 
@@ -64,7 +65,7 @@ A monorepo whose apps keep build tests outside the mirror:
 }
 ```
 
-A config that is not this shape, a field set to `null` included, is refused, naming the field
+A config that is not this shape, a field set to `null` or one it does not know included, is refused, naming the field
 (`arch.config.json: layers.packages/core.ops is not a whole number`).
 
 ## Use
@@ -81,8 +82,9 @@ pnpm add -D --save-exact @orbinum/arch
 
 Run `pnpm arch` in the repository's `check` and in CI. `orbinum-arch <root>`
 checks another folder. The last line says how it went (`arch: no violations`,
-or `arch: 12 violations in 7 files`), and the exit code is 0 or 1. A config or
-a source file it cannot read stops it with an error naming the file.
+or `arch: 12 violations in 7 files`). The exit code is 0 with no violation, 1
+with any, and 2 when it could not check: wrong arguments, a folder that is not
+there, a config it refuses, a file it cannot read.
 
 ### From code
 
@@ -129,6 +131,7 @@ bump is safe.
 
 ```
 src/
+  command   what orbinum-arch prints, and its exit code
   check     every rule over a repository (checkWorkspace)
   rules     one rule per file
   source    the repository's packages and files, parsed with oxc-parser

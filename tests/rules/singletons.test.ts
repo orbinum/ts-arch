@@ -31,4 +31,26 @@ describe('singletons', () => {
       ['singletons', 3],
     ]);
   });
+
+  it('flags a new wherever the module works it out as it loads', () => {
+    for (const text of [
+      'const a = new C() as D;',
+      'const a = <D>new C();',
+      'const a = (new C())!;',
+      'const a = new C() satisfies D;',
+      'const a = await new C();',
+      'const a = g ?? new C();',
+      'const a = g ? 1 : new C();',
+      'const a = [1, , ...b, new C()];',
+      'new C();',
+      'export default new C();',
+      'class K { static i = new K(); j = new K(); static k; static { f(); } }',
+      'export default class { static #i = new K(); }',
+    ])
+      expect(found(text), text).toHaveLength(1);
+  });
+
+  it('passes a default export that builds nothing', () => {
+    expect(found('export default () => new C();')).toEqual([]);
+  });
 });
