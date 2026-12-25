@@ -17,9 +17,12 @@ export function loadConfig(root: string): ArchConfig {
   const raw = existsSync(path) ? parsed(readFileSync(path, 'utf8')) : {};
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
     throw new Error('arch.config.json: not an object');
-  const field = (name: string): unknown => Object.entries(raw).find(([k]) => k === name)?.[1];
-  const packages = strings(field('packages') ?? ['.'], 'packages');
-  const layers = field('layers') ?? {};
+  const field = (name: string, fallback: unknown): unknown => {
+    const entry = Object.entries(raw).find(([k]) => k === name);
+    return entry ? entry[1] : fallback;
+  };
+  const packages = strings(field('packages', ['.']), 'packages');
+  const layers = field('layers', {});
   if (typeof layers !== 'object' || layers === null || Array.isArray(layers))
     throw new Error('arch.config.json: layers is not an object');
   const ranked: Record<string, Record<string, number>> = {};
@@ -37,8 +40,8 @@ export function loadConfig(root: string): ArchConfig {
   return {
     packages,
     layers: ranked,
-    testFolders: strings(field('testFolders') ?? ['support', 'integration'], 'testFolders'),
-    testLayout: strings(field('testLayout') ?? packages, 'testLayout'),
+    testFolders: strings(field('testFolders', ['support', 'integration']), 'testFolders'),
+    testLayout: strings(field('testLayout', packages), 'testLayout'),
   };
 }
 

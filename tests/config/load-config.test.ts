@@ -22,6 +22,13 @@ describe('loadConfig', () => {
     });
   });
 
+  it.each(['packages', 'layers', 'testFolders', 'testLayout'])(
+    'rejects an explicit null for %s rather than applying the default',
+    (field) => {
+      expect(() => withConfig({ [field]: null })).toThrow(`arch.config.json: ${field} is not`);
+    },
+  );
+
   it('refuses a config that is not its shape, naming the field', () => {
     expect(() => loadConfig(tempTree({ 'arch.config.json': '{ packages: ' }))).toThrow(
       'arch.config.json: not JSON',
