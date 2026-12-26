@@ -115,17 +115,29 @@ pnpm check     # typecheck, lint (oxlint), format, tests at 100% coverage, build
 
 ## Releasing
 
-A release is a version bump merged to `main`:
+A release is a version bump merged to `main`, then tagged:
 
 1. Set `version` in `package.json`, and rename `## [Unreleased]` in
    `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` in the same commit.
-2. Merge to `main`. When CI passes there, `release.yml` checks that the version
-   is not on npm yet and has its CHANGELOG section, tags `vX.Y.Z`, creates the
-   GitHub release from that section, and publishes to npm with provenance.
+2. Merge to `main`.
+3. When CI passes on `main`, a maintainer tags that commit:
+
+   ```sh
+   git checkout main && git pull
+   git tag -s vX.Y.Z -m "vX.Y.Z"
+   git push origin vX.Y.Z
+   ```
+
+The tag starts `release.yml`. It checks that the tag is the version in `package.json`, is on
+`main`, passed CI there and has its CHANGELOG section; then it creates the GitHub
+release from that section and publishes to npm with provenance.
+
+Only maintainers can create tags, and a `v*` tag can never be moved or deleted: one
+pushed by mistake is left behind, and the next release takes a new version. If it was
+pushed before CI passed, use "Re-run all jobs" once CI is green.
 
 Publishing needs the `NPM_TOKEN` secret in this repository, with publish rights
-on `@orbinum`. A version already on npm releases nothing, so a merge without a
-bump is safe.
+on `@orbinum`.
 
 ## Layout
 

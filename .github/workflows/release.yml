@@ -1,36 +1,48 @@
+# Release: one `vX.Y.Z` tag per release, pushed by a maintainer on a commit of main whose CI
+# passed. Pushing it publishes the GitHub release and the package on npm.
+#
+# A `v*` tag is never moved or deleted (the `release-tags` ruleset): one pushed by mistake is
+# left behind, and the next release takes a new version. If the tag was pushed before CI
+# passed, "Re-run all jobs" once it is green; after any other failure, "Re-run failed jobs". A
+# release in flight is never cancelled: a run killed halfway leaves it half published.
+#
+# Jobs, in order:
+# - `verify` (Verify the tag):
+#   - Tag matches the version: read from package.json at the tag.
+#   - Tag on main: a release is a commit of main. The other jobs use this commit, not the tag.
+#   - CI passed on this commit: merge, wait for green, then tag.
+#   - CHANGELOG section for this version: it becomes the release notes.
+#   - Require a public package with its license: public on npm, under the license the
+#     repository carries.
+#   - Check release state: npm is the record of what shipped, and a version there is not
+#     published again. The token lets `npm view` see a version published before the package was
+#     public.
+# - `publish` (Release and Publish): `id-token` signs the provenance, which links the published
+#   version to this run.
+#   - Setup Node.js: no dependency cache, as one any branch's run can write must not feed what
+#     is published.
+#   - Create GitHub Release: a re-run updates it.
+#   - Publish to npm: last, as a published version can never be replaced, while a release
+#     without it can be retried. `prepublishOnly` runs `pnpm check` (and the build) first.
+#     ENEEDAUTH: the NPM_TOKEN secret is missing in this repository.
+
 name: Release
 
-# A release is a version bump that passed CI: it starts when CI passes on a push to
-# main, on the commit CI tested (or by hand on main, only if CI passed on that
-# commit). A version already on npm does nothing.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
-  workflow_dispatch:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
 
 permissions:
   contents: read
 
-# Never cancel a release in flight: a run killed between the tag and the publish
-# leaves a tag with no package behind it.
 concurrency:
   group: release
   cancel-in-progress: false
 
-# The commit to release: the one CI tested, not main's tip.
-env:
-  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-
 jobs:
   verify:
-    name: Verify version
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push'))
+    name: Verify the tag
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -38,18 +50,57 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
-      should_release: ${{ steps.check.outputs.published == 'false' }}
-      tag_exists: ${{ steps.check.outputs.tag_exists }}
+      sha: ${{ steps.main.outputs.sha }}
+      published: ${{ steps.check.outputs.published }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ env.SHA }}
           fetch-depth: 0
-          fetch-tags: true
 
-      # Public on npm, under the license the repository carries.
+      - name: Tag matches the version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME, but package.json declares '$VERSION' there. Bump the version before tagging."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Tag on main
+        id: main
+        run: |
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main. Release a new version, tagged on a commit of main."
+            exit 1
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.main.outputs.sha }}
+        run: |
+          PASSED=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SHA" --branch main \
+            --event push --status success --json databaseId --jq 'length')
+          if [ "$PASSED" -eq 0 ]; then
+            echo "::error::CI has not passed on main for $SHA. Re-run all jobs here once it is green."
+            exit 1
+          fi
+
+      - name: CHANGELOG section for this version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if ! grep -qF "## [$VERSION]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [$VERSION]' section at this tag. Release a new version that has one."
+            exit 1
+          fi
+
       - name: Require a public package with its license
         run: |
           ACCESS=$(node -p "require('./package.json').publishConfig?.access ?? 'MISSING'")
@@ -64,80 +115,40 @@ jobs:
           fi
           echo "✅ access=public, license=Apache-2.0"
 
-      - name: Extract version from package.json
-        id: version
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
-          echo "📦 Version: $VERSION"
-
-      # npm decides whether to release (it is the record of what shipped); the tag
-      # only decides whether tagging runs, so a retry gets past what succeeded.
-      # The token lets `npm view` see a version published before the package was public.
       - name: Check release state
         id: check
-        run: |
-          if git rev-parse "refs/tags/${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
-            echo "tag_exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag_exists=false" >> "$GITHUB_OUTPUT"
-          fi
-          if npm view "@orbinum/arch@${{ steps.version.outputs.version }}" version >/dev/null 2>&1; then
-            echo "⚠️  @orbinum/arch@${{ steps.version.outputs.version }} is already on npm — nothing to release."
-            echo "published=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "✅ @orbinum/arch@${{ steps.version.outputs.version }} is not on npm yet."
-            echo "published=false" >> "$GITHUB_OUTPUT"
-          fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Require CI to have passed on this commit
-        if: github.event_name == 'workflow_dispatch' && steps.check.outputs.published == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          PASSED=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SHA" --branch main \
-            --event push --status success --json databaseId --jq 'length')
-          if [ "$PASSED" -eq 0 ]; then
-            echo "::error::CI has not passed on $SHA. Re-run it: the release follows when it passes."
-            exit 1
-          fi
-
-      # The CHANGELOG section is the release notes.
-      - name: Require a CHANGELOG entry for this version
-        if: steps.check.outputs.published == 'false'
-        run: |
-          if ! grep -q "^## \[${{ steps.version.outputs.version }}\]" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no '## [${{ steps.version.outputs.version }}]' section. Rename '## [Unreleased]' to '## [${{ steps.version.outputs.version }}] - $(date +%F)' before releasing."
-            exit 1
+          if npm view "@orbinum/arch@$VERSION" version >/dev/null 2>&1; then
+            echo "⚠️  @orbinum/arch@$VERSION is already on npm — nothing to release."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "✅ @orbinum/arch@$VERSION is not on npm yet."
+            echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
   publish:
-    name: Tag, Release and Publish
+    name: Release and Publish
     needs: verify
-    if: needs.verify.outputs.should_release == 'true'
+    if: needs.verify.outputs.published == 'false'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      # Provenance: npm links the published version to this workflow run.
       id-token: write
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ env.SHA }}
-          fetch-depth: 0
-          fetch-tags: true
+          ref: ${{ needs.verify.outputs.sha }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           run_install: false
 
-      # No dependency cache: one any branch's run can write must not feed what is published.
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -164,33 +175,15 @@ jobs:
             echo '```'
           } >> release_notes.md
 
-      - name: Create and push tag
-        if: needs.verify.outputs.tag_exists == 'false'
-        run: |
-          TAG="${{ needs.verify.outputs.tag }}"
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
-            echo "ℹ️  Tag $TAG is already on the remote — leaving it as is."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -a "$TAG" -m "Release $TAG" "$SHA"
-          git push origin "$TAG"
-
       - name: Create GitHub Release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
         with:
           tag_name: ${{ needs.verify.outputs.tag }}
-          target_commitish: ${{ env.SHA }}
           name: Release ${{ needs.verify.outputs.tag }}
           body_path: release_notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # Last: a failed publish leaves a tag and a release that can be retried; a
-      # published version can never be replaced. `prepublishOnly` runs `pnpm check`
-      # (and the build) first. ENEEDAUTH: the NPM_TOKEN secret is missing in this
-      # repository.
       - name: Publish to npm
         run: pnpm publish --no-git-checks --access public --provenance
         env:
